@@ -1,4 +1,3 @@
-// ميزان V21 - صلاة الليل = قبل الشروق بـ 220 دقيقة - إشعارات خلفية
 const $ = id=>document.getElementById(id);
 const LS = {
   j:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},
@@ -42,10 +41,14 @@ class AstroPrayer{
   calc(date=new Date()){
     let jd=this.julian(date);
     let sunriseRaw=this.sunAngleTime(this.angles.Sunrise,jd,true);
+    let sunsetRaw=this.sunAngleTime(this.angles.Sunrise,jd,false);
     let dhuhrRaw=this.midDay(jd);
     let maghribBaseRaw=this.sunAngleTime(this.angles.Maghrib,jd,false);
+    let dayHours=(sunriseRaw!=null&&sunsetRaw!=null)?sunsetRaw-sunriseRaw:null;
+    if(dayHours!=null&&dayHours<0) dayHours+=24;
+    let fajrOffsetHours=dayHours!=null?(24-dayHours)/12:1;
     return {
-      Fajr: this.toHM(sunriseRaw!=null? sunriseRaw - 1 : null), // توقيتك الأصلي: قبل الشروق بساعة
+      Fajr: this.toHM(sunriseRaw!=null? sunriseRaw - fajrOffsetHours : null), // قبل الشروق بساعة ليلية واحدة: طول الليل ÷ 12
       Dhuhr: this.toHM(dhuhrRaw!=null? dhuhrRaw + 10/60 : null), // +10 دقائق
       Maghrib: this.toHM(maghribBaseRaw!=null? maghribBaseRaw + 10/60 : null), // +10 دقائق
       Layl: this.toHM(sunriseRaw!=null? sunriseRaw - 220/60 : null), // <-- المطلوب: قبل الشروق بـ 220 دقيقة (3س و40د)
@@ -144,8 +147,13 @@ function fetchTimes(lat,lng,isPrecise=false){
     fetch(`https://api.aladhan.com/v1/timings/${ts}?latitude=${lat}&longitude=${lng}&method=0`,{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).then(d=>{
       if(!d?.data?.timings) return;
       let raw=d.data.timings;
+      let sunriseMins=astro.toMins(raw.Sunrise);
+      let sunsetMins=astro.toMins(raw.Sunset);
+      let dayMins=(sunriseMins!=null&&sunsetMins!=null)?sunsetMins-sunriseMins:null;
+      if(dayMins!=null&&dayMins<0) dayMins+=1440;
+      let fajrOffsetMins=dayMins!=null?Math.round((1440-dayMins)/12):60;
       let final={
-        Fajr:astro.addMinsHM(raw.Sunrise,-60),
+        Fajr:astro.addMinsHM(raw.Sunrise,-fajrOffsetMins),
         Dhuhr:astro.addMinsHM(raw.Dhuhr,10),
         Maghrib:astro.addMinsHM(raw.Maghrib,10),
         Layl:astro.addMinsHM(raw.Sunrise,-220), // قبل الشروق بـ 220 دقيقة
